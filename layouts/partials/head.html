@@ -34,7 +34,7 @@
       <meta name="docsearch:version" content="{{ .Page.Params.version }}" />
     {{ end}}
 
-    {{ if not (eq .Params.version "6.14") }}
+    {{ if not (and (eq .Section "sensu-go") (eq .Params.version .Site.Params.products.sensu_go.latest)) }}
     <meta name="robots" content="noindex">
     {{ end }}
 

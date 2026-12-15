@@ -181,41 +181,64 @@
 <script>hljs.initHighlightingOnLoad();</script>
 <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/docsearch.js@2/dist/cdn/docsearch.min.js"></script>
 <script type="text/javascript">
+  var latestVersions = {
+    {{ range .Site.Params.products }}
+      "{{ .identifier }}": "{{ .latest }}",
+    {{ end }}
+  };
+  {{ $go := .Site.Params.products.sensu_go }}
+  {{ $fallback := $go.search_fallback | default $go.latest }}
+  // Releases are ordered newest first. Keep the last indexed /latest/ release
+  // searchable until DocSearch has crawled the newer versions.
+  var goSearchVersions = [
+    {{ range $go.versions }}
+      "{{ .version }}",
+      {{ if eq .version $fallback }}{{ break }}{{ end }}
+    {{ end }}
+  ];
+
   var docsearchOptions = {
     appId: 'S633WESKWC',
     apiKey: '2aaea336f8b58143b17119944385071f',
     indexName: 'sensu',
     inputSelector: '#desktop-search',
-    algoliaOptions: {
-      facetFilters: [
-        [
-          {{ if isset .Page.Params "product" }}
-            'tags:{{ .Section }}'
-          {{ else }}
-            'tags:sensu-go',
-            'tags:plugins',
-            'tags:sensu-core',
-            'tags:sensu-enterprise',
-            'tags:sensu-enterprise-dashboard',
-            'tags:uchiwa'
-          {{end}}
-        ],
-        [
-          {{ if isset .Page.Params "product" }}
-            'version:{{ .Page.Params.version }}'{{- if eq (.Page.Params.version | string) "6.14" -}}, 'version:6.13'{{- end -}}
-          {{ else }}
-            'version:6.14',
-            'version:6.13',
-            'version:1.0',
-            'version:2.16',
-            'version:1.9',
-            'version:3.7'
-          {{end}}
-        ]
-      ]
-    },
     debug: false
   };
+
+  function scopeDocSearch(product, version) {
+    var tags = product ? [product] : Object.keys(latestVersions).concat('plugins');
+    if (!version || version === 'latest') version = latestVersions[product];
+    var versions = version ? [version] : Object.values(latestVersions);
+    var useGoFallback = product === 'sensu-go' && goSearchVersions.includes(version);
+    if (!product || useGoFallback) {
+      versions = Array.from(new Set(versions.concat(goSearchVersions)));
+    }
+    docsearchOptions.algoliaOptions = {
+      facetFilters: [tags.map(tag => 'tags:' + tag), versions.map(v => 'version:' + v)]
+    };
+
+    if (useGoFallback) {
+      docsearchOptions.algoliaOptions.optionalFilters = ['version:' + version];
+      var root = version === latestVersions[product]
+        ? '{{ partial "versionURL" (dict "product" $go "version" $go.latest) }}'
+        : '/sensu-go/' + version + '/';
+      // A fallback hit should open the article in the reader's selected version.
+      docsearchOptions.transformData = function(hits) {
+        var exact = hits.filter(hit => hit.version && hit.version.includes(version));
+        if (exact.length) hits = exact;
+        hits.forEach(function(hit) {
+          if (hit.url) hit.url = hit.url.replace(/\/sensu-go\/(?:latest|\d+\.\d+)\//, root);
+        });
+        return hits;
+      };
+    }
+  }
+
+  {{ if isset .Page.Params "product" }}
+    scopeDocSearch('{{ .Section }}', '{{ .Page.Params.version }}');
+  {{ else }}
+    scopeDocSearch();
+  {{ end }}
 
   if (document.querySelector(docsearchOptions.inputSelector)) {
     docsearch(docsearchOptions);

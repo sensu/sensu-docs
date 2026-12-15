@@ -57,6 +57,8 @@ disableKinds = ["taxonomy", "taxonomyTerm"]
     notice = "Replaces Sensu Core and Enterprise"
     weight = 1
     latest = "6.16"
+    # DocSearch still labels the /latest/ records with this release.
+    search_fallback = "6.13"
 
     [[params.products.sensu_go.versions]]
     version = "6.16"
