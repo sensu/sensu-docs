@@ -9,10 +9,8 @@
       <a>{{ $display }}<i class="fa fa-chevron-down" aria-hidden="true"></i></a>
     {{ end }}
     <div class="options">
-      {{ range sort .Site.Params.Products "weight" }} 
-        {{ $.Scratch.Set "url" "" }}
-          {{ $.Scratch.Set "url" (printf "/%s/%s/" .identifier .latest) }}
-        {{ $url := $.Scratch.Get "url" }}
+      {{ range sort .Site.Params.Products "weight" }}
+        {{ $url := partial "versionURL" (dict "product" . "version" .latest) }}
         <a href="{{ $url }}">{{ .name }}</a>
       {{ end }}
     </div>
@@ -41,12 +39,8 @@
       {{ range $version := $versionList }}
         <!-- Protects when $chopurl has nothing after 3 /'s'-->
         {{ if gt (len $chopurl) 3 }}
-          {{ $endurl := after 3 $chopurl}}
-          {{ if and (ne $version "2.0") (ne $pageversion "2.0") }}
-            <a href="/{{ $.Section }}/{{ $version }}/{{delimit $endurl "/"}}">
-          {{ else }}
-            <a href="/{{ $.Section }}/{{ $version }}">
-          {{ end }}
+          {{ $url := partial "versionURL" (dict "product" $product_info "version" $version "page" $) }}
+          <a href="{{ $url }}">
             {{ $version }} {{ if eq $version $product_info.latest }}(latest){{ end }}
           </a>
         {{ end }}

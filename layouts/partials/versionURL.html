@@ -1,0 +1,17 @@
+{{- /* Grunt moves the latest release to /latest/ before building. Hugo server keeps the numbered directory. */ -}}
+{{- $url := printf "/%s/%s/" .product.identifier .version -}}
+{{- if eq .version .product.latest -}}
+  {{- with site.GetPage (printf "/%s/latest" .product.identifier) -}}
+    {{- $url = .RelPermalink -}}
+  {{- end -}}
+{{- end -}}
+{{- /* Keep the current article when it exists, otherwise link to the version home. */ -}}
+{{- with .page -}}
+  {{- if and (ne $.version "2.0") (ne .Params.version "2.0") -}}
+    {{- $path := delimit (after 2 (split .File.Path "/")) "/" -}}
+    {{- with site.GetPage (printf "%s%s" $url $path) -}}
+      {{- $url = .RelPermalink -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $url -}}

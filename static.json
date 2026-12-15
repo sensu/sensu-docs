@@ -39,9 +39,9 @@
             "url": "/sensu-go/latest/operations/control-access/create-read-only-user",
             "status": 301
         },
-        "~ ^/sensu-go/6\\.14(?:/(.*))?$": {
+        "~ ^/sensu-go/6\\.16(?:/(.*))?$": {
             "url": "/sensu-go/latest/$1",
-            "status": 301
+            "status": 302
         },
         "~ ^/sensu-go/6\\.[0-8](?:/(.*))?$": {
             "url": "/sensu-go/latest/$1",
