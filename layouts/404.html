@@ -12,42 +12,21 @@
   </div>
   {{ partial "footer_js" . }}
   <script>
-    var facetFilters = docsearchOptions.algoliaOptions.facetFilters;
-    var latestVersions = {
-      {{ range .Site.Params.products }}
-        "{{ .identifier }}": "{{ .latest }}",
-      {{ end }}
-    };
     var searchTerms = window.location.pathname.split("/");
     searchTerms.shift();
 
-    // Scope the search results to a product/version (dirty)
-    // Versions
-    if (searchTerms[1]) {
-      // Try to coerce the desired product version
-      if (searchTerms[1] === "latest") {
-        searchTerms[1] = latestVersions[searchTerms[0]] || searchTerms[1];
-      }
-
-      if (/^\d+\.\d+$/.test(searchTerms[1])) {
-        docsearchOptions.algoliaOptions.facetFilters[1] = [`version:${searchTerms[1]}`];
-        searchTerms.splice(1, 1);
-      }
-    }
-    // Products
-    if (searchTerms[0]) {
-      var tags = facetFilters[0].map(tag => tag.replace("tags:", ""));
-      if (tags.includes(searchTerms[0])) {
-        docsearchOptions.algoliaOptions.facetFilters[0] = [`tags:${searchTerms[0]}`];
-        searchTerms.shift();
-      };
+    if (Object.keys(latestVersions).includes(searchTerms[0]) || searchTerms[0] === "plugins") {
+      var product = searchTerms.shift();
+      var version = /^(latest|\d+\.\d+)$/.test(searchTerms[0]) ? searchTerms.shift() : null;
+      scopeDocSearch(product, version);
     }
 
     // Populate the search input and open it
     docsearchOptions.inputSelector = "#search";
-    document.querySelector(docsearchOptions.inputSelector).value = searchTerms.join(" ").match(/[a-zA-Z0-9.]+/g).join(" ");
+    var terms = searchTerms.join(" ").match(/[a-zA-Z0-9.]+/g) || [];
+    document.querySelector(docsearchOptions.inputSelector).value = terms.join(" ");
     var search = docsearch(docsearchOptions);
-    search.autocomplete.autocomplete.open();
+    if (terms.length) search.autocomplete.autocomplete.open();
   </script>
   <body>
 </html>
