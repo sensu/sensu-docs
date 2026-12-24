@@ -149,6 +149,14 @@ If no event matches the specified checks, Sensu will raise an error.
 You can refer to checks as strings, objects, arrays of strings, and arrays of objects in the `sensu.CheckDependencies` SQE.
 If you pass the check names as strings, Sensu assumes that the entities are the same as those in the events being filtered.
 You can also pass entity names and check names in objects to reference checks on specific entities.
+In objects, the `entity` is optional: if you omit it, Sensu uses the entity in the event being filtered.
+
+{{% notice commercial %}}
+**COMMERCIAL FEATURE**: Access cross-namespace check dependencies in the packaged Sensu Go distribution. For more information, read [Get started with commercial features](../../../commercial/).
+{{% /notice %}}
+
+In commercial distributions, objects can also include a `namespace` to reference a check in a different namespace.
+If you do not include a `namespace`, Sensu looks for the check in the same namespace as the event being filtered.
 
 ### String example
 
@@ -175,6 +183,17 @@ It passes a check name (`disk`) as well as an object that includes entity and ch
 {{< code javascript >}}
 sensu.CheckDependencies("disk", {entity: "server01", check: "database"})
 {{< /code >}}
+
+### Cross-namespace example
+
+In commercial distributions, you can include a `namespace` in an object to reference a check on an entity in a different namespace.
+In this example, if the `disk` check on `server01` in the `production` namespace is passing, the SQE returns `true`:
+
+{{< code javascript >}}
+sensu.CheckDependencies({namespace: "production", entity: "server01", check: "disk"})
+{{< /code >}}
+
+If you include a `namespace` but omit the `entity`, Sensu uses the entity name from the event being filtered and looks for it in the specified namespace.
 
 ### Array examples
 

@@ -251,14 +251,23 @@ The Sensu backend checks certificate revocation list (CRL) and Online Certificat
 
 ## Optional: Configure Sensu for FIPS compliance
 
-Sensu provides a Linux amd64 OpenSSL-linked build that supports the Federal Information Processing Standard (FIPS) for Federal Risk and Authorization Management Program (FedRAMP) compliance.
+Sensu provides Linux amd64 builds that support the Federal Information Processing Standard (FIPS) for Federal Risk and Authorization Management Program (FedRAMP) compliance.
+Sensu offers two kinds of FIPS builds:
 
-The Sensu build with FIPS-mode configuration options is linked with the FIPS 140-2 validated cryptographic library.
+- **BoringCrypto build**: The Sensu build with FIPS-mode configuration options uses Go's BoringCrypto feature.
+- **Go native FIPS 140-3 build**: This build uses the FIPS 140-3 cryptographic module that is built into the Go standard library and does not link to an external cryptographic library.
+
 Sensu builds comply with the FIPS-mode kernel option to enforce FIPS systemwide in Red Hat Enterprise Linux (RHEL).
 [Contact Sensu][13] to request the build with FIPS support.
 
 Sensu backends and agents will work on systems with FIPS kernel mode if the `require-fips` configuration option is set to `true` in the [backend][14] and [agent][15] configuration files.
 Sensu backends and agents that have `require-fips` enabled will *not* work on systems without FIPS kernel mode.
+
+In the BoringCrypto build, if you set `require-fips` to `true` and BoringCrypto is not enabled, the backend or agent returns an error and does not start.
+
+In the Go native FIPS 140-3 build, `require-fips` checks whether Go's FIPS 140-3 mode is enabled in the Go runtime.
+If you set `require-fips` to `true` and Go's FIPS 140-3 mode is not enabled, the backend or agent returns an error and does not start.
+Read the [Go FIPS 140-3 documentation](https://go.dev/doc/security/fips140) to learn how to enable the mode.
 
 Sensu backends on systems with FIPS kernel mode will work with PostgreSQL on systems with FIPS kernel mode.
 For PostgreSQL on systems *without* FIPS kernel mode, Sensu backends with FIPS kernel mode will work as long as the PostgreSQL system supports FIPS-compliant ciphers/cipher suites.

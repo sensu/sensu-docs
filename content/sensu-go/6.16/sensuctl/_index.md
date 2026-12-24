@@ -462,17 +462,41 @@ if [ -f $(brew --prefix)/etc/bash_completion ]; then
 fi
 {{< /code >}}
 
-2. Open `~/.bash_profile`, add the following line, and save:
+   To install bash-completion on Ubuntu, run:
+{{< code shell >}}
+apt update && apt install bash-completion
+{{< /code >}}
+
+   Skip the following step if your `~/.bashrc` already loads bash-completion (the Ubuntu default does).
+   Otherwise, open `~/.bashrc`, add the following lines, and save:
+{{< code shell >}}
+if [ -f /usr/share/bash-completion/bash_completion ]; then
+. /usr/share/bash-completion/bash_completion
+elif [ -f /etc/bash_completion ]; then
+. /etc/bash_completion
+fi
+{{< /code >}}
+
+2. Open `~/.bash_profile` (macOS) or `~/.bashrc` (Ubuntu), add the following line, and save:
 
      {{< code shell >}}
 source <(sensuctl completion bash)
 {{< /code >}}
 
-3. Run the following command to source your `~/.bash_profile` file so that its resources are available:
+3. Run the following command to source the file you edited so that its resources are available.
+   On macOS, run:
 
      {{< code shell >}}
 source ~/.bash_profile
 {{< /code >}}
+
+   On Ubuntu, run:
+
+     {{< code shell >}}
+source ~/.bashrc
+{{< /code >}}
+
+   Interactive non-login Bash shells read `~/.bashrc`, while Bash login shells read `~/.bash_profile`.
 
 Shell autocompletion should now be available for sensuctl.
 

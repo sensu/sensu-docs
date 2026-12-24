@@ -396,7 +396,9 @@ stdin: true
 
 timeout      | 
 -------------|------
-description  | Hook execution duration timeout (hard stop). In seconds.
+description  | Hook execution duration timeout (hard stop). In seconds. {{% notice note %}}
+**NOTE**: Hook execution returns 5 seconds after the hook command exits, even if a background child process still holds the command's output pipes. Sensu returns the output captured so far. If the hook has a timeout, Sensu kills the processes still holding the output pipes. Without a timeout, those processes are left running. Processes that detached from the output pipes (for example, `nohup notifier >/dev/null 2>&1 &`) are not affected. A command that never exits and has no timeout still blocks.
+{{% /notice %}}
 required     | false
 type         | Integer
 default      | 60

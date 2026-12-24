@@ -351,6 +351,10 @@ General Flags:
       --api-write-timeout                         maximum duration before timing out writes of responses
       --assets-burst-limit int                    asset fetch burst limit (default 100)
       --assets-rate-limit float                   maximum number of assets fetched per second
+      --auth-burst-limit int                      per-IP authentication burst limit
+      --auth-lockout-duration string              lockout duration after max failed attempts (default "5m")
+      --auth-max-attempts int                     failed logins before temporary lockout (0=disabled)
+      --auth-rate-limit int                       per-IP authentication rate limit in req/sec (0=disabled)
       --cache-dir string                          path to store cached data (default "/var/cache/sensu/sensu-backend")
       --cert-file string                          TLS certificate in PEM format
   -c, --config-file string                        path to sensu-backend config file (default "/etc/sensu/backend.yml")
@@ -823,6 +827,76 @@ sensu-backend start --agent-rate-limit 10{{< /code >}}
 backend.yml config file example | {{< code shell >}}
 agent-rate-limit: 10{{< /code >}}
 
+### Authentication brute-force protection configuration
+
+Use these configuration options to rate limit authentication requests and temporarily lock out usernames after repeated failed logins.
+Authentication rate limiting is disabled unless you set `auth-rate-limit` or `auth-max-attempts` to a value greater than `0`.
+
+Rate limiting is per IP address.
+Lockout is per username, regardless of the IP address the requests come from, and it does not apply to agent WebSocket authentication.
+
+When a request exceeds the rate limit, or a username is locked out, the backend responds with HTTP status `429`.
+
+<a id="auth-rate-limit"></a>
+
+| auth-rate-limit   |      |
+--------------|------
+description   | Maximum per-IP rate, in requests per second, for authentication requests to the `/auth` and `/auth/test` API endpoints and for agent WebSocket authentication. Requests over the limit receive an HTTP `429` response. Set to `0` to disable rate limiting.{{% notice commercial %}}
+**COMMERCIAL FEATURE**: Access the `auth-rate-limit` configuration option in the packaged Sensu Go distribution. For more information, read [Get started with commercial features](../../../commercial/).
+{{% /notice %}}
+type          | Integer
+default       | `0`
+environment variable | `SENSU_BACKEND_AUTH_RATE_LIMIT`
+command line example   | {{< code shell >}}
+sensu-backend start --auth-rate-limit 10{{< /code >}}
+backend.yml config file example | {{< code shell >}}
+auth-rate-limit: 10{{< /code >}}
+
+<a id="auth-burst-limit"></a>
+
+| auth-burst-limit   |      |
+--------------|------
+description   | Maximum per-IP burst size for authentication requests. If you set `auth-rate-limit` and leave `auth-burst-limit` at `0`, Sensu uses the `auth-rate-limit` value as the burst limit.{{% notice commercial %}}
+**COMMERCIAL FEATURE**: Access the `auth-burst-limit` configuration option in the packaged Sensu Go distribution. For more information, read [Get started with commercial features](../../../commercial/).
+{{% /notice %}}
+type          | Integer
+default       | `0`
+environment variable | `SENSU_BACKEND_AUTH_BURST_LIMIT`
+command line example   | {{< code shell >}}
+sensu-backend start --auth-burst-limit 20{{< /code >}}
+backend.yml config file example | {{< code shell >}}
+auth-burst-limit: 20{{< /code >}}
+
+<a id="auth-max-attempts"></a>
+
+| auth-max-attempts   |      |
+--------------|------
+description   | Number of consecutive failed logins for a username before Sensu temporarily locks that username. Locked usernames receive an HTTP `429` response. A successful login resets the count. Set to `0` to disable lockout.{{% notice commercial %}}
+**COMMERCIAL FEATURE**: Access the `auth-max-attempts` configuration option in the packaged Sensu Go distribution. For more information, read [Get started with commercial features](../../../commercial/).
+{{% /notice %}}
+type          | Integer
+default       | `0`
+environment variable | `SENSU_BACKEND_AUTH_MAX_ATTEMPTS`
+command line example   | {{< code shell >}}
+sensu-backend start --auth-max-attempts 5{{< /code >}}
+backend.yml config file example | {{< code shell >}}
+auth-max-attempts: 5{{< /code >}}
+
+<a id="auth-lockout-duration"></a>
+
+| auth-lockout-duration   |      |
+--------------|------
+description   | How long a username stays locked after it reaches `auth-max-attempts`, as a Go duration (for example, `5m` or `1h`). If the value is not a valid duration, Sensu uses `5m`.{{% notice commercial %}}
+**COMMERCIAL FEATURE**: Access the `auth-lockout-duration` configuration option in the packaged Sensu Go distribution. For more information, read [Get started with commercial features](../../../commercial/).
+{{% /notice %}}
+type          | String
+default       | `5m`
+environment variable | `SENSU_BACKEND_AUTH_LOCKOUT_DURATION`
+command line example   | {{< code shell >}}
+sensu-backend start --auth-lockout-duration 15m{{< /code >}}
+backend.yml config file example | {{< code shell >}}
+auth-lockout-duration: 15m{{< /code >}}
+
 ### Security configuration
 
 | cert-file  |      |
@@ -906,9 +980,9 @@ key-file: "/path/to/tls/backend-1-key.pem"{{< /code >}}
 
 | require-fips |      |
 ------------------|------
-description       | Require Federal Information Processing Standard (FIPS) support in OpenSSL. Logs an error at Sensu backend startup if `true` but OpenSSL is not running in FIPS mode. {{% notice note %}}
-**NOTE**: The `require-fips` configuration option is only available within the Linux amd64 OpenSSL-linked binary.
-[Contact Sensu](https://sensu.io/contact) to request the builds for OpenSSL with FIPS support.
+description       | Require Federal Information Processing Standard (FIPS) support. In the BoringCrypto build, the backend returns an error and does not start if `true` but BoringCrypto is not enabled. In the Go native FIPS 140-3 build, the backend returns an error and does not start if `true` but Go's FIPS 140-3 mode is not enabled. {{% notice note %}}
+**NOTE**: The `require-fips` configuration option is only available within the Linux amd64 FIPS builds: the BoringCrypto binary and the Go native FIPS 140-3 binary.
+[Contact Sensu](https://sensu.io/contact) to request the builds with FIPS support.
 {{% /notice %}}
 type              | Boolean
 default           | false
@@ -1814,8 +1888,21 @@ event-log-parallel-encoders: true{{< /code >}}
 
 ### Log rotation
 
+Sensu automatically rotates the event log and the platform metrics log when a log file reaches 100 MB.
+Sensu renames the full file to `<log-file>.1` and keeps up to 5 rotated files (`<log-file>.1` through `<log-file>.5`).
+These limits are not configurable.
+
 To manually rotate event logs, first rename (move) the current log file.
-Then, send the *SIGHUP* signal to the sensu-backend process so it creates a new log file and starts logging to it.
+Then, send the *SIGHUP* signal to the sensu-backend process.
+As of Sensu Go 6.15.0, SIGHUP terminates the backend process so a service manager can restart it.
+The restarted backend creates a new log file and starts logging to it.
+
+{{% notice warning %}}
+**WARNING**: Because SIGHUP stops the backend process, the backend runs again only if a service manager restarts it.
+The sensu-backend systemd service restarts the backend automatically (`Restart=always`), but the sysvinit script does not.
+If you use sysvinit or another method to run the backend, make sure it restarts the backend after SIGHUP, or the backend will stay stopped.
+{{% /notice %}}
+
 Most Linux distributions include `logrotate` to automatically rotate log files as a standard utility, configured to run once per day by default.
 
 Because event log files can grow quickly for larger Sensu installations, we recommend using `logrotate` to automatically rotate log files more frequently.
@@ -1824,6 +1911,7 @@ To use the example log rotation configurations listed below, you may need to [co
 #### Log rotation for systemd
 
 In this example, the `postrotate` script will reload the backend after log rotate is complete.
+Because `systemctl reload` sends SIGHUP, the reload restarts the backend process.
 {{< code shell >}}
 /var/log/sensu/events.log
 {
@@ -1840,8 +1928,14 @@ In this example, the `postrotate` script will reload the backend after log rotat
 
 Without the `postrotate` script, the backend will not reload.
 This will cause sensu-backend (and sensu-agent, if translated for the Sensu agent) to no longer write to the log file, even if logrotate recreates the log file.
+The `postrotate` script above will not leave the backend stopped, because the systemd service restarts the backend after SIGHUP.
 
 #### Log rotation for sysvinit
+
+{{% notice warning %}}
+**WARNING**: The sysvinit script does not restart the backend after SIGHUP stops it.
+If you use this example, the backend stays stopped after log rotation unless you add your own process supervision.
+{{% /notice %}}
 
 {{< code shell >}}
 /var/log/sensu/events.log
@@ -1859,21 +1953,23 @@ This will cause sensu-backend (and sensu-agent, if translated for the Sensu agen
 
 ## Platform metrics logging
 
-Sensu automatically writes core platform metrics in [InfluxDB Line Protocol][62] to a file at `/var/log/sensu/backend-stats.log`.
+When platform metrics logging is enabled, Sensu writes core platform metrics in [InfluxDB Line Protocol][62] to a file at `/var/log/sensu/backend-stats.log`.
 You can use this file as an input source for your favorite data lake solution.
 
-Metrics logging is enabled by default but can be disabled with the `disable-platform-metrics` configuration option.
+Metrics logging is disabled by default as of Sensu Go 6.15.0.
+To enable it, set the `disable-platform-metrics` configuration option to `false`.
 Sensu appends updated metrics at the interval you specify with the `platform-metrics-logging-interval` configuration option (default is every 60 seconds).
 
 To rotate the platform metrics log, use the same methods as for [event log rotation][63].
+Sensu also rotates the platform metrics log automatically when the file reaches 100 MB, and keeps up to 5 rotated files.
 
 Use these backend configuration options to customize platform metrics logging:
 
 | disable-platform-metrics |      |
 -----------------------|------
-description            | `true` to disable platform metrics logging. Otherwise, `false`.
+description            | `true` to disable platform metrics logging. Otherwise, `false`. Set to `false` to enable platform metrics logging.
 type                   | Boolean
-default                | false
+default                | true
 environment variable   | `SENSU_BACKEND_DISABLE_PLATFORM_METRICS`
 command line example   | {{< code shell >}}
 sensu-backend start --disable-platform-metrics false{{< /code >}}
@@ -1886,12 +1982,12 @@ description            | Path to the platform metrics log file.{{% notice warnin
 **WARNING**: The log file should be located on a local drive. Logging directly to network drives is not supported.
 {{% /notice %}}
 type                   | String
-default                | /var/log/sensu/sensu-backend/stats.log
+default                | /var/log/sensu/backend-stats.log
 environment variable   | `SENSU_BACKEND_PLATFORM_METRICS_LOG_FILE`
 command line example   | {{< code shell >}}
-sensu-backend start --platform-metrics-log-file /var/log/sensu/sensu-backend/stats.log{{< /code >}}
+sensu-backend start --platform-metrics-log-file /var/log/sensu/backend-stats.log{{< /code >}}
 backend.yml config file example | {{< code shell >}}
-platform-metrics-log-file: "/var/log/sensu/sensu-backend/stats.log"{{< /code >}}
+platform-metrics-log-file: "/var/log/sensu/backend-stats.log"{{< /code >}}
 
 | platform-metrics-logging-interval |      |
 -----------------------|------
