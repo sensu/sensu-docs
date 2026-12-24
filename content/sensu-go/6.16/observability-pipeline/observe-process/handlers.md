@@ -664,7 +664,9 @@ socket: {}
 
 timeout     | 
 ------------|------
-description | Handler execution duration timeout (hard stop). In seconds. Only used by `pipe`, `tcp`, and `udp` handler types.
+description | Handler execution duration timeout (hard stop). In seconds. Only used by `pipe`, `tcp`, and `udp` handler types. {{% notice note %}}
+**NOTE**: For `pipe` handlers, execution returns 5 seconds after the handler command exits, even if a background child process still holds the command's output pipes. Sensu returns the output captured so far. If the handler has a timeout, Sensu kills the processes still holding the output pipes. Without a timeout, those processes are left running. Processes that detached from the output pipes (for example, `nohup notifier >/dev/null 2>&1 &`) are not affected. A command that never exits and has no timeout still blocks.
+{{% /notice %}}
 required    | false
 type        | Integer
 default     | `60` (for `tcp` and `udp` handlers)

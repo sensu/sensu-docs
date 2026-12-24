@@ -19,7 +19,8 @@ For longer retention of observability event data, integrate Sensu with a time-se
 
 ## etcd and PostgreSQL version compatibility
 
-Sensu requires at least etcd 3.3.2 and is tested against etcd 3.5.
+Sensu requires at least etcd 3.3.2.
+The embedded etcd database in Sensu Go 6.16 is based on etcd 3.6.
 etcd version 3.4.0 is compatible with Sensu but may result in slower performance.
 
 Sensu supports PostgreSQL 9.5 and later, including [Amazon Relational Database Service][3] (Amazon RDS) when configured with the PostgreSQL engine.

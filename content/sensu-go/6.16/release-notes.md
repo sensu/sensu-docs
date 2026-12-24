@@ -128,11 +128,54 @@ Read the [upgrade guide][1] for information about upgrading to the latest versio
 
 **December 12, 2026** &mdash; The latest release of Sensu Go, version 6.16.0, is now available for download.
 
-This release fixes agent and backend file descriptor and goroutine leaks and resolves 20 CVEs with Go 1.27.4 and updated dependencies. Several agent and backend behaviors change in this release, so review the improvements list before you upgrade.
-  
-**SECURITY**
- 
-- Updated the Go toolchain from 1.26.8 to 1.27.4 and `golang.org/x/net` from v0.59.0 to v0.63.0. These updates resolve 20 CVEs. `govulncheck ./...` on the 6.16.0 release branch reports no vulnerabilities.
+Sensu did not publish a 6.15.1 release.
+This release fixes silence handling, fixes file descriptor and goroutine leaks in the agent and backend, and updates Go to 1.27.4 along with other dependencies to resolve 20 CVEs.
+
+Version 6.16.0 includes changes that may require action before you upgrade. Review the **Upgrade notes** below for details.
+
+**Upgrade notes**
+
+- **Agent TCP socket reply**. When the agent is not connected to a backend, a valid event sent to the TCP socket now gets the reply `unavailable` instead of `invalid`. If your clients string-match the `ok` and `invalid` replies, update them to handle `unavailable`.
+- **Agent socket drop timeouts**. When the agent is disconnected from its backend, or connected with a full send queue, events sent to the TCP socket and the StatsD listener are dropped after 5 seconds, and events sent to the UDP socket are dropped after 250 milliseconds. Previously, they blocked indefinitely. Bursts of socket events may be dropped sooner than before.
+- **Log file retention**. Expired log archives are now removed. Earlier versions never removed them, so the first reap after you upgrade deletes every archive older than your retention setting.
+- **Command execution**. Execution of checks, hooks, legacy handlers, and pipe mutators now returns 5 seconds after the command exits, even if a background child process still holds its output pipes. Sensu returns the output captured so far. If the command has a timeout, Sensu kills the processes still holding the pipes. Without a timeout, those processes are left running. Processes that detached from the pipes (for example, `nohup notifier >/dev/null 2>&1 &`) are never touched. A command that never exits and has no timeout still blocks.
+- **Unreadable `trusted-ca-file`**. If the agent cannot read the file set in `trusted-ca-file`, or the file contains no valid certificates, asset fetches now fail. Previously, the agent logged the error and used the system CA store only. Fix or remove an unreadable CA file before you upgrade.
+- **Silenced events and legacy handlers**. Legacy check handlers no longer receive silenced events, and you cannot turn this off. Pipeline workflows deliver silenced events to handlers unless the workflow uses the `not_silenced` filter.
+- **Agent Prometheus endpoint**. The agent now starts the Prometheus endpoint when it runs, not when it is created, and stops it on agent shutdown. An agent that is built but never run no longer serves metrics.
+
+**Improvements**
+
+- Updated the Go toolchain to 1.27.4.
+- Updated `sensu/etcd` to v3.2.1 and the embedded etcd server to v3.6.13.
+- Updated dependencies for security fixes, including `golang.org/x/net` v0.63.0, `golang.org/x/crypto` v0.59.0, and OpenTelemetry v1.47.0. See **Security** below.
+- Added a 30-second timeout to Tessen requests.
+- Corrected the Ubuntu Bash completion instructions printed by `sensuctl completion bash` to use `~/.bashrc`.
+
+**FIXES**
+
+- Fixed pipeline workflows skipping silenced events. Handlers receive silenced events unless the workflow uses the `not_silenced` filter.
+- Fixed silences being ignored by legacy check handlers. Legacy handlers now apply the `not_silenced` filter, so they no longer receive silenced events. You cannot turn this behavior off.
+- Fixed resolution events being dropped after an `expire_on_resolve` silence is cleared.
+- Fixed expired `expire_on_resolve` silences not being cleared when the check output is truncated.
+- Fixed `sensuctl dump`, `describe-type`, and `edit` quoting integer fields in YAML output, a regression in 6.15.0.
+- Fixed a connection and file descriptor leak when the agent fetches assets, including checks that reference a missing asset.
+- Fixed the agent leaving its WebSocket open after a send or receive error, which leaked one connection per reconnect.
+- Fixed a file descriptor leak where the executable opened for the agent allow-list sha512 check was never closed.
+- Fixed the agent API queue database handle leaking when the queue fails to compact, and unacked queue messages on shutdown.
+- Fixed the agent database handle staying locked when agent creation fails after the handle was opened.
+- Fixed smaller leaks in the agent session timer, event logger, BoltDB handles, and Prometheus endpoint.
+- Fixed goroutines and sockets piling up while the agent is disconnected from its backend. This covers message sending, the TCP and UDP socket listeners, and the StatsD server.
+- Fixed the agent UDP socket listener silently stopping after the first ping, invalid datagram, or empty datagram.
+- Fixed the agent hanging on shutdown when events were queued through its API. Events in flight when the connection closes now go back to the on-disk queue and are delivered after the next start.
+- Fixed the agent using a nil connection when connecting to a backend returns an error other than shutdown.
+- Fixed command execution hanging when a background child process keeps the output pipes open. See **Upgrade notes**.
+- Fixed log file retention never removing expired archives, and a directory handle leak while reaping. Only the Windows agent configures log retention, with `--log-retention-duration`, `--log-retention-files`, and `--log-reaper-interval`.
+- Fixed agentd leaking the agent connection, the user-config bus subscription, and a context when session creation fails.
+- Fixed the etcd store initializer leaking a lease and goroutine when it fails to take its lock or to unlock on close, and `sensu-backend upgrade` not closing its etcd client.
+
+**Security**
+
+- Updated the Go toolchain from 1.26.8 to 1.27.4 and `golang.org/x/net` from v0.59.0 to v0.63.0. These updates resolve 20 CVEs.
 - Go 1.27.4 standard library:
   - HTTP/2: CVE-2026-78659, CVE-2026-78660, CVE-2026-78669, CVE-2026-78663, and CVE-2026-97032.
   - HTTP/1: CVE-2026-97054, CVE-2026-94439, and CVE-2026-56866.
@@ -145,42 +188,8 @@ This release fixes agent and backend file descriptor and goroutine leaks and res
 - `etcd` server v3.6.13: CVE-2026-44283.
 - `golang.org/x/crypto` v0.59.0: GO-2026-5932 ( `openpgp` is unmaintained and unsafe).
 - The agent and backend leak and hang fixes carry the security label because they can exhaust agent and backend resources.
- 
-**IMPROVEMENTS**
- 
-- Updated the Go toolchain to 1.27.4.
-- Updated `etcd` dependencies to sensu/etcd v3.2.1.
-- Updated dependencies for security fixes.
-- When the agent is not connected to a backend, a valid event sent to the agent TCP socket now gets `unavailable` instead of `invalid`. Clients that string-match `ok`/`invalid` must handle `unavailable`.
-- When the agent is disconnected, or connected with a full send queue, TCP and statsd socket events are now dropped after 5s and UDP socket events after 250ms. Before, they blocked indefinitely. Bursts of socket events may be dropped sooner than before.
-- Expired log archives are now removed. Earlier versions never removed them. The first reap after you upgrade deletes every archive older than your retention setting.
-- Command execution now returns 5s after the command exits, even if a background child holds the output pipes, and returns the output captured so far. A command that never exits and has no timeout still blocks. With a timeout, processes still holding the pipes are killed. Without one, they are left running. Detached processes (for example, `nohup ... >/dev/null 2>&1 &`) are never touched. This applies to checks, hooks, legacy handlers, and pipe mutators.
-- An unreadable `trusted-ca-file` now fails asset fetches. It no longer falls back to system CAs. Fix or remove an unreadable CA file.
-- The agent `PrometheusBinding` now starts in `Run`, not `NewAgent`, and stops on agent shutdown. An agent that is built but never run no longer serves metrics.
-- Updated the Ubuntu Bash completion instructions to use `~/.bashrc`.
- 
-**FIXES**
- 
-- Pipeline workflows no longer skip silenced events, a regression in 6.14.0. Handlers receive them unless the workflow uses the `not_silenced` filter. This restores the 6.13 behavior.
-- Resolution events are no longer dropped after an `expire_on_resolve` silence is cleared.
-- Expired `expire_on_resolve` silences are now cleared when the check output is truncated.
-- `sensuctl dump`, `describe-type`, and `edit` no longer quote integer fields in YAML output. This was a regression in 6.15.0.
-- The agent now closes the websocket after a send or receive error, so one connection is no longer leaked per reconnect.
-- Fixed a connection and file descriptor leak when the agent fetches assets, including checks that reference a missing asset.
-- The executable opened for the allow-list sha512 check is now closed.
-- The agent API queue database handle no longer leaks when compaction fails, and unacked queue messages are handled on shutdown.
-- The agent database handle is released when agent creation fails after it was opened.
-- Fixed smaller leaks in the agent session timer, event logger, BoltDB handles, and Prometheus endpoint.
-- Goroutines and sockets no longer pile up while the agent is disconnected. This covers message sending, the TCP and UDP socket listeners, and the statsd server.
-- The UDP socket listener no longer stops silently after the first ping, invalid datagram, or empty datagram.
-- The agent no longer hangs on shutdown when events were queued through its API. Events in flight when the connection closes go back to the on-disk queue and are delivered after the next start.
-- The agent no longer uses a nil connection if connecting to a backend returns an error other than shutdown.
-- `agentd` no longer leaks the agent connection, the user-config bus subscription, or a context when session creation fails.
-- The `etcd` store initializer no longer leaks a lease or goroutine when it fails to take its lock or to unlock on close.
-- `sensu-backend upgrade` now closes its `etcd` client.
-- Tessen requests now have a 30-second timeout.
-- Log file retention now removes expired archives, and a directory handle leak while reaping is fixed. The only caller of the reaper in the source is the Windows agent (`--log-retention-duration`, `--log-retention-files`, `--log-reaper-interval`).
-- Command execution no longer hangs when a background child keeps the output pipes open.
+
+---
 
 ## 6.15.0 release notes
 
