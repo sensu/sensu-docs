@@ -261,12 +261,13 @@ Sensu builds comply with the FIPS-mode kernel option to enforce FIPS systemwide 
 [Contact Sensu][13] to request the build with FIPS support.
 
 Sensu backends and agents will work on systems with FIPS kernel mode if the `require-fips` configuration option is set to `true` in the [backend][14] and [agent][15] configuration files.
-Sensu backends and agents that have `require-fips` enabled will *not* work on systems without FIPS kernel mode.
 
 In the BoringCrypto build, if you set `require-fips` to `true` and BoringCrypto is not enabled, the backend or agent returns an error and does not start.
 
 In the Go native FIPS 140-3 build, `require-fips` checks whether Go's FIPS 140-3 mode is enabled in the Go runtime.
 If you set `require-fips` to `true` and Go's FIPS 140-3 mode is not enabled, the backend or agent returns an error and does not start.
+The Go native FIPS 140-3 binaries set `fips140=only` at compile time, so the mode is enabled by default.
+`require-fips` returns an error only if you disable the mode at runtime, for example with `GODEBUG=fips140=off`.
 Read the [Go FIPS 140-3 documentation](https://go.dev/doc/security/fips140) to learn how to enable the mode.
 
 Sensu backends on systems with FIPS kernel mode will work with PostgreSQL on systems with FIPS kernel mode.

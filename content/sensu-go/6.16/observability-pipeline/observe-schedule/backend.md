@@ -830,7 +830,8 @@ agent-rate-limit: 10{{< /code >}}
 ### Authentication brute-force protection configuration
 
 Use these configuration options to rate limit authentication requests and temporarily lock out usernames after repeated failed logins.
-Authentication rate limiting is disabled unless you set `auth-rate-limit` or `auth-max-attempts` to a value greater than `0`.
+Authentication brute-force protection is disabled unless you set `auth-rate-limit` or `auth-max-attempts` to a value greater than `0`.
+Setting `auth-rate-limit` enables rate limiting, and setting `auth-max-attempts` enables account lockout.
 
 Rate limiting is per IP address.
 Lockout is per username, regardless of the IP address the requests come from, and it does not apply to agent WebSocket authentication.
@@ -1972,7 +1973,7 @@ type                   | Boolean
 default                | true
 environment variable   | `SENSU_BACKEND_DISABLE_PLATFORM_METRICS`
 command line example   | {{< code shell >}}
-sensu-backend start --disable-platform-metrics false{{< /code >}}
+sensu-backend start --disable-platform-metrics=false{{< /code >}}
 backend.yml config file example | {{< code shell >}}
 disable-platform-metrics: false{{< /code >}}
 

@@ -152,10 +152,11 @@ You can also pass entity names and check names in objects to reference checks on
 In objects, the `entity` is optional: if you omit it, Sensu uses the entity in the event being filtered.
 
 {{% notice commercial %}}
-**COMMERCIAL FEATURE**: Access cross-namespace check dependencies in the packaged Sensu Go distribution. For more information, read [Get started with commercial features](../../../commercial/).
+**COMMERCIAL FEATURE**: Access `sensu.CheckDependencies` and cross-namespace check dependencies in the packaged Sensu Go distribution. For more information, read [Get started with commercial features](../../../commercial/).
 {{% /notice %}}
 
 In commercial distributions, objects can also include a `namespace` to reference a check in a different namespace.
+Cross-namespace lookups are subject to RBAC: if RBAC denies access to the target namespace, the expression returns an error and the filter skips it.
 If you do not include a `namespace`, Sensu looks for the check in the same namespace as the event being filtered.
 
 ### String example

@@ -139,8 +139,9 @@ Version 6.16.0 includes changes that may require action before you upgrade. Revi
 - **Agent socket drop timeouts**. When the agent is disconnected from its backend, or connected with a full send queue, events sent to the TCP socket and the StatsD listener are dropped after 5 seconds, and events sent to the UDP socket are dropped after 250 milliseconds. Previously, they blocked indefinitely. Bursts of socket events may be dropped sooner than before.
 - **Log file retention**. Expired log archives are now removed. Earlier versions never removed them, so the first reap after you upgrade deletes every archive older than your retention setting.
 - **Command execution**. Execution of checks, hooks, legacy handlers, and pipe mutators now returns 5 seconds after the command exits, even if a background child process still holds its output pipes. Sensu returns the output captured so far. If the command has a timeout, Sensu kills the processes still holding the pipes. Without a timeout, those processes are left running. Processes that detached from the pipes (for example, `nohup notifier >/dev/null 2>&1 &`) are never touched. A command that never exits and has no timeout still blocks.
-- **Unreadable `trusted-ca-file`**. If the agent cannot read the file set in `trusted-ca-file`, or the file contains no valid certificates, asset fetches now fail. Previously, the agent logged the error and used the system CA store only. Fix or remove an unreadable CA file before you upgrade.
-- **Silenced events and legacy handlers**. Legacy check handlers no longer receive silenced events, and you cannot turn this off. Pipeline workflows deliver silenced events to handlers unless the workflow uses the `not_silenced` filter.
+- **Unreadable `trusted-ca-file`**. If the agent or backend cannot read the file set in `trusted-ca-file`, or the file contains no valid certificates, asset fetches now fail. Previously, the error was logged and only the system CA store was used. Fix or remove an unreadable CA file before you upgrade.
+- **Silenced events and legacy handlers**. Legacy check and metrics handlers no longer receive silenced events, and you cannot turn this off. Pipeline workflows deliver silenced events to handlers unless the workflow uses the `not_silenced` filter.
+- **Silenced events and fallback pipelines (commercial)**. Fallback pipelines no longer skip silenced events before filters run. Workflows without the `not_silenced` filter now receive silenced events and notify again. Add `not_silenced` to those workflows to keep the previous behavior.
 - **Agent Prometheus endpoint**. The agent now starts the Prometheus endpoint when it runs, not when it is created, and stops it on agent shutdown. An agent that is built but never run no longer serves metrics.
 
 **Improvements**
@@ -151,12 +152,13 @@ Version 6.16.0 includes changes that may require action before you upgrade. Revi
 - Added a 30-second timeout to Tessen requests.
 - Corrected the Ubuntu Bash completion instructions printed by `sensuctl completion bash` to use `~/.bashrc`.
 
-**FIXES**
+**Fixes**
 
 - Fixed pipeline workflows skipping silenced events. Handlers receive silenced events unless the workflow uses the `not_silenced` filter.
 - Fixed silences being ignored by legacy check handlers. Legacy handlers now apply the `not_silenced` filter, so they no longer receive silenced events. You cannot turn this behavior off.
 - Fixed resolution events being dropped after an `expire_on_resolve` silence is cleared.
 - Fixed expired `expire_on_resolve` silences not being cleared when the check output is truncated.
+- Fixed the PostgreSQL event store (commercial) storing metrics, a zero timestamp, or untruncated check output for resolutions that expire an `expire_on_resolve` silence, and leaving the silence flag set.
 - Fixed `sensuctl dump`, `describe-type`, and `edit` quoting integer fields in YAML output, a regression in 6.15.0.
 - Fixed a connection and file descriptor leak when the agent fetches assets, including checks that reference a missing asset.
 - Fixed the agent leaving its WebSocket open after a send or receive error, which leaked one connection per reconnect.
@@ -186,7 +188,7 @@ Version 6.16.0 includes changes that may require action before you upgrade. Revi
 - `golang.org/x/net` v0.63.0: the same HTTP/2 CVEs as the standard library, plus CVE-2026-78661 and CVE-2026-97045 in `html`.
 - OpenTelemetry v1.47.0: CVE-2026-128086 and CVE-2026-128085.
 - `etcd` server v3.6.13: CVE-2026-44283.
-- `golang.org/x/crypto` v0.59.0: GO-2026-5932 ( `openpgp` is unmaintained and unsafe).
+- `golang.org/x/crypto` v0.59.0: GO-2026-5932 (`openpgp` is unmaintained and unsafe).
 - The agent and backend leak and hang fixes carry the security label because they can exhaust agent and backend resources.
 
 ---
