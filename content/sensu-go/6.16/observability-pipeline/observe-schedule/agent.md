@@ -461,6 +461,8 @@ For example, to start an agent with a customized address and flush interval, run
 sensu-agent --statsd-event-handlers influx-db --statsd-flush-interval 1 --statsd-metrics-host 123.4.5.11 --statsd-metrics-port 8125
 {{< /code >}}
 
+If the agent is not connected to a backend, or its send queue is full, the agent drops StatsD metrics after 5 seconds and logs a message.
+
 ## Create observability events using the agent TCP and UDP sockets
 
 {{% notice note %}}
@@ -485,6 +487,15 @@ You can also use the [Netcat][19] utility to send monitoring data to the agent s
 {{< code shell >}}
 echo '{"name": "check-mysql-status", "status": 1, "output": "error!"}' | nc localhost 3030
 {{< /code >}}
+
+The TCP socket replies to the sender before it closes the connection:
+
+- `ok`: the agent accepted the event and sent it to the backend.
+- `invalid`: the agent did not receive valid JSON within 5 seconds of the connection opening.
+- `unavailable`: the event was valid, but the agent is not connected to a backend, or its send queue is full, and the agent could not send the event within 5 seconds. The agent drops the event, so you can retry it later.
+
+The UDP socket does not reply to the sender.
+If the agent is not connected to a backend, or its send queue is full, the agent drops UDP events after 250 milliseconds.
 
 ### Use the UDP socket
 
@@ -1309,9 +1320,9 @@ redact:
 
 | require-fips |      |
 ------------------|------
-description       | Require Federal Information Processing Standard (FIPS) support in OpenSSL. Logs an error at Sensu agent startup if `true` but OpenSSL is not running in FIPS mode. {{% notice note %}}
-**NOTE**: The `require-fips` configuration option is only available within the Linux amd64 OpenSSL-linked binary.
-[Contact Sensu](https://sensu.io/contact) to request the builds for OpenSSL with FIPS support.
+description       | Require Federal Information Processing Standard (FIPS) support. In the BoringCrypto build, the agent returns an error and does not start if `true` but BoringCrypto is not enabled. In the Go native FIPS 140-3 build, the agent returns an error and does not start if `true` but Go's FIPS 140-3 mode is not enabled. {{% notice note %}}
+**NOTE**: The `require-fips` configuration option is only available within the Linux amd64 FIPS builds: the BoringCrypto binary and the Go native FIPS 140-3 binary.
+[Contact Sensu](https://sensu.io/contact) to request the builds with FIPS support.
 {{% /notice %}}
 type              | Boolean
 default           | false
@@ -1323,7 +1334,7 @@ require-fips: true{{< /code >}}
 
 | trusted-ca-file |      |
 ------------------|------
-description       | SSL/TLS certificate authority.
+description       | SSL/TLS certificate authority. The agent also uses this file as the CA bundle (in addition to the system CA store) when it downloads [dynamic runtime assets][29]. The agent reads the file on each asset fetch. If the file cannot be read or contains no valid certificates, asset fetches fail, and the agent does not fall back to the system CA store.
 type              | String
 default           | `""`
 environment variable   | `SENSU_TRUSTED_CA_FILE`

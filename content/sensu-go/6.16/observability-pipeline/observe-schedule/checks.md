@@ -1745,7 +1745,9 @@ subscriptions:
 
 |timeout     |      |
 -------------|------
-description  | Check execution duration timeout (hard stop). In seconds.
+description  | Check execution duration timeout (hard stop). In seconds. {{% notice note %}}
+**NOTE**: Check execution returns 5 seconds after the check command exits, even if a background child process still holds the command's output pipes. Sensu returns the output captured so far. If the check has a timeout, Sensu kills the processes still holding the output pipes. Without a timeout, those processes are left running. Processes that detached from the output pipes (for example, `nohup notifier >/dev/null 2>&1 &`) are not affected. A command that never exits and has no timeout still blocks.
+{{% /notice %}}
 required     | false
 type         | Integer
 example      | {{< language-toggle >}}
